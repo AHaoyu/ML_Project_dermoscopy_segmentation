@@ -12,8 +12,8 @@ from pathlib import Path
 import pandas as pd
 from PIL import Image, ImageOps
 
-INPUT_DIR = Path(r"D:\Labs\ML\student_dermoscopy_segmentation_dataset_v1\student_dermoscopy_segmentation_dataset_v1\train1")
-OUTPUT_DIR = Path(r"D:\Labs\ML\student_dermoscopy_segmentation_dataset_v1\preprocessed\train1")
+INPUT_DIR = Path(r"D:\Labs\ML\student_dermoscopy_segmentation_dataset_v1\student_dermoscopy_segmentation_dataset_v1\test1")
+OUTPUT_DIR = Path(r"D:\Labs\ML\student_dermoscopy_segmentation_dataset_v1\preprocessed\test1")
 RECURSIVE = False
 TARGET = 512
 # ======================
