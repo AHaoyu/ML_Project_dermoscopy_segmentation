@@ -1,0 +1,1 @@
+{"model":"segformer", "out":"runs/segformer", "size":768, "batch":1, "accumulation":2, "lr":0.00006, "segformer_variant":"b0", "segformer_pretrained":true, "use_dermosegdiff":false}

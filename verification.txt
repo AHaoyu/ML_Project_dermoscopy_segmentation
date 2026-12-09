@@ -1,0 +1,19 @@
+Verification / 实际测试
+CPU torch 2.10.0, no CUDA available in this environment.
+Python compileall: passed
+positive     0    1
+new_split          
+test        20   20
+train      110  110
+val         20   20
+Imported without recompressing images / 未重新压缩
+expected  negative  positive
+split                       
+test            20        20
+train          110       110
+val             20        20
+Selected groups: 250
+No group leakage
+Review template: /tmp/tmp.G2wE44tSK5/data/review_template.csv
+PASS: U-Net both ROI switches, CVAT conversion, threshold validation, test, original-grid outputs.
+External pretrained models: not executed (dependencies and weights unavailable). ROI integration smoke test used synthetic lesion masks, not DermoSegDiff predictions.

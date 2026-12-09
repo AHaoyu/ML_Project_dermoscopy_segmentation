@@ -1,18 +1,53 @@
+"""Pixel confusion matrix and empty-mask policy / 像素指标及空标签策略。"""
 import torch
-import numpy as np
+
+
+def divide(a, b):
+    return a / b if b else None
+
 
 class Metrics:
-    def __init__(self): self.rows=[]
-    def update(self,p,y,ids,threshold=.5):
-        a=(p>=threshold).flatten(1); b=(y>.5).flatten(1)
-        tp=(a&b).sum(1); fp=(a&~b).sum(1); fn=(~a&b).sum(1); tn=(~a&~b).sum(1)
-        for key,vals in zip(ids,torch.stack((tp,fp,fn,tn),1).cpu().tolist()):
-            t,f,n,z=vals; pos=t+n>0
-            self.rows.append(dict(image_id=key,tp=t,fp=f,fn=n,tn=z,positive=pos,dice=2*t/(2*t+f+n) if 2*t+f+n else 1.,iou=t/(t+f+n) if t+f+n else 1.,fp_fraction=f/(f+z) if f+z else None))
+    def __init__(self):
+        self.rows = []
+
+    def update(self, probabilities, targets, ids, threshold=0.5):
+        pred = (probabilities >= threshold).flatten(1)
+        truth = (targets > 0.5).flatten(1)
+        # Boolean operations compute the four confusion counts / 混淆矩阵
+        tp = (pred & truth).sum(1)
+        fp = (pred & ~truth).sum(1)
+        fn = (~pred & truth).sum(1)
+        tn = (~pred & ~truth).sum(1)
+        counts = torch.stack([tp, fp, fn, tn], dim=1).cpu().tolist()
+        for image_id, (t, f, n, z) in zip(ids, counts):
+            self.rows.append({
+                'image_id': image_id, 'tp': t, 'fp': f, 'fn': n, 'tn': z,
+                'positive': t+n > 0,
+                'dice': divide(2*t, 2*t+f+n),
+                'iou': divide(t, t+f+n),
+                'fp_fraction': divide(f, f+z),
+            })
+
     def compute(self):
-        if not self.rows: raise ValueError('No metric samples')
-        s={k:sum(r[k] for r in self.rows) for k in ('tp','fp','fn','tn')}; t,f,n,z=[s[k] for k in ('tp','fp','fn','tn')]
-        pos=[r for r in self.rows if r['positive']]; neg=[r for r in self.rows if not r['positive']]
-        def div(a,b): return a/b if b else None
-        def mean(rs,k): return float(np.mean([r[k] for r in rs])) if rs else None
-        return dict(**s,n_images=len(self.rows),n_positive=len(pos),n_negative=len(neg),dice_micro=div(2*t,2*t+f+n),iou_micro=div(t,t+f+n),dice_positive=mean(pos,'dice'),iou_positive=mean(pos,'iou'),dice_all_empty_as_one=mean(self.rows,'dice'),precision=div(t,t+f),recall=div(t,t+n),specificity=div(z,z+f),accuracy=div(t+z,t+z+f+n),negative_fp_fraction=mean(neg,'fp_fraction'),negative_empty_rate=div(sum(r['fp']==0 for r in neg),len(neg)))
+        # Micro: aggregate counts before dividing / 全局像素先求和
+        totals = {k: sum(r[k] for r in self.rows) for k in ('tp','fp','fn','tn')}
+        t, f, n, z = (totals[k] for k in ('tp','fp','fn','tn'))
+        positive = [r for r in self.rows if r['positive']]
+        negative = [r for r in self.rows if not r['positive']]
+
+        def mean(rows, key):
+            values = [r[key] for r in rows if r[key] is not None]
+            return divide(sum(values), len(values))
+
+        # Empty-empty Dice is undefined; report negative metrics separately.
+        # 空真值且空预测 Dice 不定义，单独报告负样本指标。
+        return {
+            **totals, 'n_images': len(self.rows), 'n_positive': len(positive),
+            'n_negative': len(negative),
+            'dice_micro': divide(2*t, 2*t+f+n), 'iou_micro': divide(t,t+f+n),
+            'dice_positive': mean(positive,'dice'), 'iou_positive': mean(positive,'iou'),
+            'precision': divide(t,t+f), 'recall': divide(t,t+n),
+            'specificity': divide(z,z+f), 'accuracy': divide(t+z,t+z+f+n),
+            'negative_fp_fraction': mean(negative,'fp_fraction'),
+            'negative_empty_rate': divide(sum(r['fp']==0 for r in negative),len(negative)),
+        }

@@ -1,0 +1,1 @@
+{"model":"medsam", "out":"runs/medsam", "size":1024, "batch":1, "accumulation":2, "lr":0.0001, "epochs":50, "medsam_freeze_encoder":true, "use_dermosegdiff":false, "roi_mode":"prior"}
