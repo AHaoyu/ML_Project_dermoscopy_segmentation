@@ -132,3 +132,57 @@ Use the same split and same CVAT annotations. Start with U-Net full vs U-Net ROI
 
 ## 10. Verification / 检查
 See `smoke_test.py` and `verification.txt`. No real training masks or model checkpoints were supplied in this task. The U-Net CPU synthetic test and actual corrected-split audit are separate from external model validation; pretrained DermoSegDiff, SegFormer and MedSAM require weights/dependencies and local GPU testing. / 不把模拟测试当作真实实验性能。
+
+
+ResNet18 U-Net Extension for v2
+This extension is designed for the original pigment_network_v2 project. Back up config.py and models/__init__.py before extracting the archive into the project root directory containing train.py. If you have already modified these two files, merge the changes manually. Place unet_pretrained.py in the project root directory.
+
+The original v2 training, validation, testing, and data processing pipelines remain unchanged.
+1. Installation and Training
+Use the existing CUDA-enabled PyTorch environment and the prepared pigment network segmentation dataset with a 220/40/40 train/validation/test split.
+
+After installing the dependencies, each experiment can be executed independently. Loading ImageNet pretrained weights for the first time requires an internet connection or locally cached weights. The package does not include datasets or model weights.
+
+conda activate pigment_unet
+python -m pip install -r requirements-unet-pretrained.txt
+python train.py --config configs/r18_a2.json
+python train.py --config configs/r18_a3.json
+
+Both A2 and A3 are independently trained from epoch 1, with all encoder and decoder parameters trainable.
+- A2 uses an ImageNet-pretrained encoder.
+- A3 uses random initialization for the entire network.
+Both experiments apply identical ImageNet input normalization.
+
+A new output directory can be specified using --out runs/another_name.
+
+Each configuration is derived from the corresponding original experiment's config.json, with only two modifications:
+- Removal of the cache_inputs parameter, which is unsupported in v2.
+- Assignment of a new output directory.
+Use the configuration files provided in this package, as the original configurations and checkpoints from the latest implementation contain additional fields that are incompatible with v2.
+
+2. Experiment Configurations
+| Configuration file | Encoder initialization | Frozen encoder | Max epochs | LR | pos_weight | Actual epochs (original run) |
+|---|---|---|---:|---:|---:|---:|
+| r18_s2_000.json | ImageNet | No | 19 | 6e-05 | 3.0 | 19 |
+| r18_s2_001.json | ImageNet | Yes | 19 | 6e-05 | 3.0 | 19 |
+| r18_s2_002.json | ImageNet | No | 19 | 5.22669615685185e-05 | 1.0 | 12 |
+| r18_s2_003.json | ImageNet | No | 19 | 1.0629965824084667e-05 | 5.0 | 10 |
+| r18_s2_004.json | ImageNet | No | 19 | 0.0002616361612477895 | 3.0 | 10 |
+| r18_s2_005.json | ImageNet | Yes | 19 | 5.995705842085312e-05 | 10.0 | 10 |
+| r18_s2_random.json | Random | No | 19 | 6e-05 | 3.0 | 19 |
+| r18_a2.json | ImageNet | No | 80 | 6e-05 | 3.0 | 27 |
+| r18_a3.json | Random | No | 80 | 6e-05 | 3.0 | 66 |
+
+3. Validation and Model Selection
+The v2 implementation does not support training resumption from last.pt. The best-performing model is saved as best.pt based on the highest validation micro Dice score at a fixed probability threshold of 0.50.
+
+Standard validation can be performed using the following command.
+python val.py --checkpoint runs/v2_r18_a2/best.pt --out runs/v2_r18_a2/val
+
+Adding --tune-threshold enables the original v2 coarse-grid threshold search over the range of 0.20 to 0.80, with a step size of 0.05.
+python val.py --checkpoint runs/v2_r18_a2/best.pt --out runs/v2_r18_a2/val --tune-threshold
+
+4. Reproducibility
+This extension preserves the original v2 training and evaluation framework. The fine-grained threshold search with a step size of 0.01 and the sensitivity analysis used in the final experiments are not included.
+
+Numerical results may vary slightly across independent training runs.

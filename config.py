@@ -8,7 +8,7 @@ from pathlib import Path
 @dataclass
 class Config:
     # Experiment / 实验设置
-    model: str = 'unet'           # unet | segformer | medsam
+    model: str = 'unet'           # unet | unet_pretrained | segformer | medsam
     root: str = 'data'
     out: str = 'runs/unet'
     seed: int = 42               # Random seed / 随机种子
@@ -47,6 +47,11 @@ class Config:
     groups: int = 8              # GroupNorm groups / 组归一化
     dropout: float = 0.0         # Bottleneck dropout / 瓶颈丢弃率
 
+    # SMP U-Net / 编码器初始化和冻结是两个独立选项
+    unet_encoder: str = 'resnet18'
+    unet_encoder_pretrained: bool = True
+    unet_freeze_encoder: bool = False
+
     # SegFormer / Transformer 超参数
     segformer_checkpoint: str = 'nvidia/segformer-b0-finetuned-ade-512-512'
     segformer_variant: str = 'b0' # b0 | b1 | b2 | b3 | b4 | b5
@@ -60,8 +65,10 @@ class Config:
     # Prompt encoder always frozen / prompt encoder 始终冻结
 
     def validate(self):
-        if self.model not in ('unet', 'segformer', 'medsam'):
+        if self.model not in ('unet', 'unet_pretrained', 'segformer', 'medsam'):
             raise ValueError('Unknown model')
+        if self.model == 'unet_pretrained' and (not self.unet_encoder or self.size % 32):
+            raise ValueError('SMP U-Net requires an encoder name and size divisible by 32')
         if self.roi_mode not in ('mask', 'prior'):
             raise ValueError('roi_mode must be mask or prior')
         if self.use_dermosegdiff and self.roi_mode == 'prior' and self.model != 'medsam':
